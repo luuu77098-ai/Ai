@@ -1,0 +1,129 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidPlatformList(items) {
+      return items is list &&
+        items.size() <= 10 &&
+        (items.size() == 0 || items[0] is string);
+    }
+
+    function isValidFeatureList(items) {
+      return items is list &&
+        items.size() <= 12 &&
+        (items.size() == 0 || items[0] is string);
+    }
+
+    function isValidProject(data, userId) {
+      return data.userId is string &&
+        data.userId == userId &&
+        data.appName is string && data.appName.size() >= 1 && data.appName.size() <= 80 &&
+        data.slug is string && data.slug.size() >= 1 && data.slug.size() <= 60 &&
+        data.packageId is string && data.packageId.size() >= 3 && data.packageId.size() <= 100 &&
+        data.summary is string && data.summary.size() <= 500 &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 40 &&
+        data.version is string && data.version.size() >= 1 && data.version.size() <= 20 &&
+        data.accentHex is string && data.accentHex.size() >= 4 && data.accentHex.size() <= 9 &&
+        isValidFeatureList(data.features) &&
+        data.htmlApp is string && data.htmlApp.size() <= 120000 &&
+        data.cssStyles is string && data.cssStyles.size() <= 80000 &&
+        data.jsLogic is string && data.jsLogic.size() <= 100000 &&
+        data.revision is int && data.revision >= 1 && data.revision <= 10000 &&
+        isValidPlatformList(data.exportedPlatforms) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidMessage(data, userId) {
+      return data.userId is string &&
+        data.userId == userId &&
+        data.role in ['user', 'assistant'] &&
+        data.text is string && data.text.size() >= 1 && data.text.size() <= 4000 &&
+        (!('revisionTag' in data) || (data.revisionTag is string && data.revisionTag.size() <= 40)) &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    match /users/{userId}/projects/{projectId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(projectId);
+
+      allow create: if isOwner(userId) &&
+        isValidId(projectId) &&
+        incoming().keys().hasAll([
+          'userId', 'appName', 'slug', 'packageId', 'summary', 'category',
+          'version', 'accentHex', 'features', 'htmlApp', 'cssStyles', 'jsLogic',
+          'revision', 'exportedPlatforms', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'appName', 'slug', 'packageId', 'summary', 'category',
+          'version', 'accentHex', 'features', 'htmlApp', 'cssStyles', 'jsLogic',
+          'revision', 'exportedPlatforms', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidProject(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+        isValidId(projectId) &&
+        isValidProject(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        (
+          // Action: AI rebuild / project metadata update
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'appName', 'slug', 'packageId', 'summary', 'category', 'version',
+            'accentHex', 'features', 'htmlApp', 'cssStyles', 'jsLogic',
+            'revision', 'exportedPlatforms', 'updatedAt'
+          ]) ||
+          // Action: Mark platform exported
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'exportedPlatforms', 'updatedAt'
+          ])
+        );
+
+      allow delete: if isOwner(userId) && isValidId(projectId);
+
+      match /messages/{messageId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(projectId) && isValidId(messageId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(projectId) &&
+          isValidId(messageId) &&
+          incoming().keys().hasAll(['userId', 'role', 'text', 'createdAt']) &&
+          incoming().keys().hasOnly(['userId', 'role', 'text', 'revisionTag', 'createdAt']) &&
+          isValidMessage(incoming(), userId) &&
+          exists(/databases/$(database)/documents/users/$(userId)/projects/$(projectId));
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(projectId) && isValidId(messageId);
+      }
+    }
+  }
+}

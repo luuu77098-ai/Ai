@@ -1,0 +1,6 @@
+{
+  "name": "AppForge AI",
+  "description": "AI app builder that turns chat ideas into exportable Android, Windows, iOS, KaiOS, and macOS project files.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

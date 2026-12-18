@@ -1,0 +1,139 @@
+{
+  "entities": {
+    "AppProject": {
+      "title": "AppProject",
+      "description": "A user-created multi-platform app project generated via Gemini AI chat.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the project owner."
+        },
+        "appName": {
+          "type": "string",
+          "description": "Display name of the generated app."
+        },
+        "slug": {
+          "type": "string",
+          "description": "Lowercase hyphenated slug used for export filenames."
+        },
+        "packageId": {
+          "type": "string",
+          "description": "Reverse-DNS package identifier for Android/iOS/macOS."
+        },
+        "summary": {
+          "type": "string",
+          "description": "Short summary describing what the generated app does."
+        },
+        "category": {
+          "type": "string",
+          "description": "App category such as Utility, Productivity, Finance, Education, or Game."
+        },
+        "version": {
+          "type": "string",
+          "description": "Semantic version string (e.g. 1.0.0)."
+        },
+        "accentHex": {
+          "type": "string",
+          "description": "Primary hex accent color for the generated app UI."
+        },
+        "features": {
+          "type": "array",
+          "description": "Up to 12 short feature bullet labels generated for the app."
+        },
+        "htmlApp": {
+          "type": "string",
+          "description": "Generated HTML body markup for the interactive app."
+        },
+        "cssStyles": {
+          "type": "string",
+          "description": "Generated self-contained CSS stylesheet."
+        },
+        "jsLogic": {
+          "type": "string",
+          "description": "Generated self-contained vanilla JavaScript logic."
+        },
+        "revision": {
+          "type": "integer",
+          "description": "Monotonically increasing revision counter."
+        },
+        "exportedPlatforms": {
+          "type": "array",
+          "description": "Platform identifiers previously exported by the user."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "appName",
+        "slug",
+        "packageId",
+        "summary",
+        "category",
+        "version",
+        "accentHex",
+        "features",
+        "htmlApp",
+        "cssStyles",
+        "jsLogic",
+        "revision",
+        "exportedPlatforms",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "A single user or AI message inside a project chat thread.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the message owner."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["user", "assistant"],
+          "description": "Speaker role."
+        },
+        "text": {
+          "type": "string",
+          "description": "Message body shown in the chat timeline."
+        },
+        "revisionTag": {
+          "type": "string",
+          "description": "Optional revision badge label such as v1 or v2."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "role", "text", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/projects/{projectId}": {
+      "schema": {
+        "$ref": "#/entities/AppProject"
+      },
+      "description": "Per-user AI-generated app projects isolated by Firebase Auth UID."
+    },
+    "/users/{userId}/projects/{projectId}/messages/{messageId}": {
+      "schema": {
+        "$ref": "#/entities/ChatMessage"
+      },
+      "description": "Chat history messages belonging to a specific user app project."
+    }
+  }
+}
